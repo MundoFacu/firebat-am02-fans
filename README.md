@@ -30,7 +30,8 @@ Measured with two busy threads between seconds 10 and 60:
 | 60 | 79 | 70 | 3276 | 75 |
 | 90 | 38 | 50 | 2789 | 50 |
 
-- At idle (CPU around 38 °C) both fans are stopped, so 0 RPM is a real reading.
+- The board can stop both fans at idle, so 0 RPM is a real reading. At other times fan 1 keeps turning at the same
+  temperature (seen at 38 °C: 30 %, about 1750 RPM).
 - No RPM value was found for fan 2, only its duty.
 - The RPM scale is inferred from the numbers; it was not checked against an external tachometer.
 - The `FN1x`/`FN2x` fields in the DSDT (0x435-0x438) and the N155A map (0x476, 0x479) stay at 0 even at 95 °C.
