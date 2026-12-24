@@ -1,0 +1,50 @@
+/*
+ * Ventiladores (Firebat AM02, ARB19L-F, EC 2.2). Solo lectura.
+ * Lee la memoria del EC por el mapeo que el driver ACPI ya tiene (0xFE0B0000).
+ * $1 = lecturas, una cada 5 s (0 = sin fin). Una linea JSON por lectura. Usar via fans.sh.
+ */
+BEGIN
+{
+	@va = (uint64)0;
+	$head = kaddr("acpi_ioremaps");
+	$p = *(uint64 *)$head;
+	$n = 0;
+	while ($n < 256) {
+		if ($p == $head || $p == 0) { break; }
+		/* struct acpi_ioremap: list (16), virt, phys, size */
+		$virt = *(uint64 *)($p + 16);
+		$phys = *(uint64 *)($p + 24);
+		$size = *(uint64 *)($p + 32);
+		if ($phys <= 0xfe0b0000 && $phys + $size >= 0xfe0b1000) {
+			@va = $virt + (0xfe0b0000 - $phys);
+		}
+		$p = *(uint64 *)$p;
+		$n++;
+	}
+	if (@va == 0) {
+		printf("{\"error\":\"pagina del EC sin mapear\"}\n");
+		exit();
+	}
+	@tick = (uint64)0;
+}
+
+interval:ms:200
+/@va != 0/
+{
+	if (@tick % 25 == 0) {
+		$hi = *(uint8 *)(@va + 0x298);
+		$lo = *(uint8 *)(@va + 0x299);
+		/* El EC escribe los dos bytes por separado. */
+		if (*(uint8 *)(@va + 0x298) != $hi) {
+			$hi = *(uint8 *)(@va + 0x298);
+			$lo = *(uint8 *)(@va + 0x299);
+		}
+		printf("{\"fan1_rpm\":%d,\"fan1_pct\":%d,\"fan2_pct\":%d,\"ec_cpu_c\":%d}\n",
+		       (uint64)$hi * 256 + (uint64)$lo, *(uint8 *)(@va + 0x295),
+		       *(uint8 *)(@va + 0x2b5), *(uint8 *)(@va + 0x470));
+	}
+	@tick++;
+	if ($1 > 0 && @tick > ((uint64)$1 - 1) * 25) { exit(); }
+}
+
+END { clear(@va); clear(@tick); }

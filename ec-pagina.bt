@@ -1,0 +1,49 @@
+/*
+ * Vuelca la pagina fisica 0xFE0B0000 (4 KB), que la DSDT usa como ventana a la
+ * memoria del EC en 0xFE0B0400. Solo lectura, de a un byte, sobre el mapeo que
+ * el driver ACPI ya tiene hecho. $1 = cantidad de volcados, uno cada 10 s.
+ */
+BEGIN
+{
+	@va = (uint64)0;
+	$head = kaddr("acpi_ioremaps");
+	$p = *(uint64 *)$head;
+	$n = 0;
+	while ($n < 256) {
+		if ($p == $head || $p == 0) { break; }
+		/* struct acpi_ioremap: list (16), virt, phys, size */
+		$virt = *(uint64 *)($p + 16);
+		$phys = *(uint64 *)($p + 24);
+		$size = *(uint64 *)($p + 32);
+		if ($phys <= 0xfe0b0000 && $phys + $size >= 0xfe0b1000) {
+			@va = $virt + (0xfe0b0000 - $phys);
+		}
+		$p = *(uint64 *)$p;
+		$n++;
+	}
+	if (@va == 0) {
+		printf("SIN_MAPEO %d\n", $n);
+		exit();
+	}
+	@tick = (uint64)0;
+}
+
+/* 256 bytes por tick: 16 ticks (0,8 s) por volcado y pausa hasta los 10 s. */
+interval:ms:50
+/@va != 0/
+{
+	$s = @tick / 200;
+	$c = @tick % 200;
+	if ($s >= (uint64)$1) { exit(); }
+	if ($c < 16) {
+		$i = (uint64)0;
+		while ($i < 256) {
+			$o = $c * 256 + $i;
+			@b[$s, $o] = *(uint8 *)(@va + $o);
+			$i++;
+		}
+	}
+	@tick++;
+}
+
+END { clear(@va); clear(@tick); }

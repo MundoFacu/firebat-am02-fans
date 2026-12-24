@@ -1,0 +1,7 @@
+__pycache__/
+*.ko
+*.o
+*.mod*
+.*.cmd
+modules.order
+Module.symvers

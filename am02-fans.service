@@ -1,0 +1,20 @@
+[Unit]
+Description=Firebat AM02 fan readings in /run/am02-fans (read only)
+
+[Service]
+ExecStart=/bin/sh /usr/local/lib/am02-fans/servicio.sh
+RuntimeDirectory=am02-fans
+Restart=always
+RestartSec=60
+RestartPreventExitStatus=78
+Nice=10
+CPUQuota=25%
+MemoryMax=400M
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateNetwork=yes
+
+[Install]
+WantedBy=multi-user.target
